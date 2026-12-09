@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", () => {
   const db = window.workSupabase;
 
@@ -355,19 +354,30 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    container.innerHTML = data.map(service => `
-      <article class="work-service-card">
-        <span class="work-card-category">${escapeHTML(categoryName(service.service_id))}</span>
-        <h3>${escapeHTML(service.title)}</h3>
-        <p>${escapeHTML(service.description || "Entre em contato para saber mais sobre este serviço.")}</p>
-        <strong>${money(service.price)}${service.price_type === "hourly" ? " / hora" : ""}</strong>
-        <p class="work-professional-label">Profissional cadastrado no Work</p>
-        <button class="work-btn work-btn-outline" type="button"
-          data-professional="${service.professional_id}">
-          Ver perfil
-        </button>
-      </article>
-    `).join("");
+    const professionalIds = [...new Set(data.map(item => item.professional_id))];
+
+    const { data: professionals } = await db
+      .from("professional_public_profiles")
+      .select("id, full_name, neighborhood")
+      .in("id", professionalIds);
+
+    const professionalMap = new Map(
+      (professionals || []).map(person => [person.id, person])
+    );
+
+    container.innerHTML = data.map(service => {
+      const person = professionalMap.get(service.professional_id);
+      return `
+        <article class="work-service-card">
+          <span class="work-card-category">${escapeHTML(categoryName(service.service_id))}</span>
+          <h3>${escapeHTML(service.title)}</h3>
+          <p>${escapeHTML(service.description || "Consulte este profissional para mais informações.")}</p>
+          <strong>${money(service.price)}${service.price_type === "hourly" ? " / hora" : ""}</strong>
+          <p>Profissional: ${escapeHTML(person?.full_name || "Profissional Work")}</p>
+          <p>Bairro: ${escapeHTML(person?.neighborhood || "Não informado")}</p>
+        </article>
+      `;
+    }).join("");
   }
 
   $("work-search-button").addEventListener("click", loadFeed);
