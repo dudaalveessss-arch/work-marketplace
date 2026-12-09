@@ -36,6 +36,21 @@ document.addEventListener("DOMContentLoaded", () => {
             const target = document.querySelector(targetId);
 
             if (target) {
+
+               document.addEventListener("click", function (event) {
+    const botao = event.target.closest("[data-open-auth]");
+
+    if (botao) {
+        const modal = document.getElementById("auth-modal");
+
+        if (modal) {
+            modal.classList.add("active");
+            modal.style.display = "flex";
+        } else {
+            console.error("Janela de cadastro não encontrada.");
+        }
+    }
+});
                 event.preventDefault();
 
                 target.scrollIntoView({
