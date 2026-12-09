@@ -1,154 +1,537 @@
-document.addEventListener('DOMContentLoaded', () => {
+
+document.addEventListener("DOMContentLoaded", () => {
   const db = window.workSupabase;
-  const $ = (id) => document.getElementById(id);
-  const state = { user: null, profile: null, role: null, services: [], publicProfiles: {} };
 
-  const modal = $('auth-modal');
-  const showMessage = (id, text, type = '') => { const el = $(id); if (el) { el.textContent = text; el.className = `form-message ${type}`.trim(); } };
-  const clearMessages = () => ['login-message','register-message','recovery-message','profile-message','service-message'].forEach(id => showMessage(id,''));
-  const setAuthScreen = (screen) => {
-    $('login-form').hidden = screen !== 'login'; $('register-form').hidden = screen !== 'register'; $('recovery-form').hidden = screen !== 'recovery';
-    document.querySelectorAll('[data-auth-tab]').forEach(b => b.classList.toggle('active', b.dataset.authTab === screen));
-    $('auth-title').textContent = screen === 'register' ? 'Crie sua conta no Work!' : screen === 'recovery' ? 'Recupere sua senha' : 'Bem-vindo ao Work!';
-    $('auth-description').textContent = screen === 'register' ? 'Preencha seus dados para começar.' : screen === 'recovery' ? 'Enviaremos um link para seu e-mail.' : 'Entre para continuar.';
-    clearMessages();
-  };
-  const openModal = (screen = 'login', role = '') => { modal.hidden = false; document.body.classList.add('modal-open'); setAuthScreen(screen); if (role) $('register-type').value = role; };
-  const closeModal = () => { modal.hidden = true; document.body.classList.remove('modal-open'); };
-  document.querySelectorAll('[data-open-auth]').forEach(b => b.addEventListener('click', () => openModal(b.dataset.openAuth, b.dataset.userType || '')));
-  document.querySelectorAll('[data-close-auth]').forEach(b => b.addEventListener('click', closeModal));
-  document.querySelectorAll('[data-auth-tab]').forEach(b => b.addEventListener('click', () => setAuthScreen(b.dataset.authTab)));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
-  $('forgot-password-btn').addEventListener('click', () => { $('recovery-email').value = $('login-email').value.trim(); setAuthScreen('recovery'); });
-
-  function setView(view) {
-    $('dashboard-view').hidden = view !== 'dashboard'; $('account-view').hidden = view !== 'account'; $('my-services-view').hidden = view !== 'my-services';
-    document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-    if (view === 'account') loadProfileForm();
-    if (view === 'my-services') loadMyServices();
-    if (view === 'dashboard') loadFeed();
-    $('app-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!db) {
+    console.error("Supabase não conectado. Confira config.js e a ordem dos scripts.");
+    return;
   }
-  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
-  async function ensureProfile(user, fallback = {}) {
-    const { data: existing, error: readError } = await db.from('profiles').select('id,full_name,phone,user_type,neighborhood,avatar_url').eq('id', user.id).maybeSingle();
-    if (readError) throw readError;
-    if (existing) return existing;
-    const payload = {
-      id: user.id,
-      full_name: fallback.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || '',
-      phone: fallback.phone || user.user_metadata?.phone || '',
-      user_type: fallback.user_type || user.user_metadata?.user_type || 'client',
-      neighborhood: fallback.neighborhood || user.user_metadata?.neighborhood || ''
-    };
-    const { data, error } = await db.from('profiles').insert(payload).select('id,full_name,phone,user_type,neighborhood,avatar_url').single();
-    if (error) throw error;
-    return data;
+  let currentUser = null;
+  let currentProfile = null;
+  let categories = [];
+
+  const $ = (id) => document.getElementById(id);
+
+  function message(id, text, error = false) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = error ? "#d94b35" : "#16834a";
+  }
+
+  function money(value) {
+    if (value === null || value === undefined || value === "") return "A combinar";
+    return Number(value).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL"
+    });
+  }
+
+  function openModal(mode = "login") {
+    $("work-auth-modal").hidden = false;
+    setAuthMode(mode);
+  }
+
+  function closeModal() {
+    $("work-auth-modal").hidden = true;
+  }
+
+  function setAuthMode(mode) {
+    $("work-login-form").hidden = mode !== "login";
+    $("work-register-form").hidden = mode !== "register";
+    $("work-recovery-form").hidden = mode !== "recovery";
+
+    document.querySelectorAll("[data-auth-mode]").forEach(button => {
+      button.classList.toggle("active", button.dataset.authMode === mode);
+    });
+
+    $("work-auth-heading").textContent =
+      mode === "login" ? "Entre na sua conta" :
+      mode === "register" ? "Crie sua conta" :
+      "Recuperar senha";
+  }
+
+  function showView(view) {
+    $("work-feed-view").hidden = view !== "feed";
+    $("work-account-view").hidden = view !== "account";
+    $("work-services-view").hidden = view !== "services";
+
+    document.querySelectorAll("[data-work-view]").forEach(button => {
+      button.classList.toggle("active", button.dataset.workView === view);
+    });
+
+    if (view === "feed") loadFeed();
+    if (view === "account") fillProfileForm();
+    if (view === "services") loadMyServices();
   }
 
   function showMemberArea(profile) {
-    state.profile = profile; state.role = profile.user_type;
-    $('public-nav').hidden = true; $('public-actions').hidden = true; $('user-actions').hidden = false;
-    $('header-user').textContent = profile.full_name || state.user.email;
-    $('app-area').hidden = false; $('dashboard-title').textContent = state.role === 'professional' ? 'Painel do profissional' : 'Área do cliente';
-    $('dashboard-subtitle').textContent = `Olá, ${profile.full_name || 'bem-vindo(a)'}! ${state.role === 'professional' ? 'Gerencie seus serviços e acompanhe sua vitrine.' : 'Encontre profissionais e serviços na sua região.'}`;
-    $('my-services-tab').hidden = state.role !== 'professional';
-    $('feed-title').textContent = state.role === 'professional' ? 'Serviços de outros profissionais' : 'Encontre o serviço que você precisa';
-    setView('dashboard');
+    $("work-public-actions").hidden = true;
+    $("work-user-actions").hidden = false;
+    $("work-member-area").hidden = false;
+
+    $("work-user-name").textContent = profile.full_name || currentUser.email;
+    $("work-dashboard-title").textContent =
+      `Olá, ${(profile.full_name || "usuário").split(" ")[0]}!`;
+
+    const professional = profile.user_type === "professional";
+
+    $("work-dashboard-description").textContent = professional
+      ? "Gerencie seus serviços e acompanhe a vitrine do Work."
+      : "Encontre profissionais e serviços na sua região.";
+
+    $("work-services-tab").hidden = !professional;
+
+    showView("feed");
+    closeModal();
   }
 
-  async function loadProfileForm() {
-    if (!state.user) return;
-    const { data, error } = await db.from('profiles').select('id,full_name,phone,user_type,neighborhood').eq('id', state.user.id).single();
-    if (error) { showMessage('profile-message', error.message, 'error'); return; }
-    state.profile = data; $('profile-name').value = data.full_name || ''; $('profile-phone').value = data.phone || ''; $('profile-neighborhood').value = data.neighborhood || '';
+  function showPublicArea() {
+    $("work-public-actions").hidden = false;
+    $("work-user-actions").hidden = true;
+    $("work-member-area").hidden = true;
   }
 
-  $('profile-form').addEventListener('submit', async e => {
-    e.preventDefault(); const button = e.submitter; button.disabled = true; button.textContent = 'Salvando...';
-    try {
-      const updates = { full_name: $('profile-name').value.trim(), phone: $('profile-phone').value.trim(), neighborhood: $('profile-neighborhood').value.trim() };
-      const { data, error } = await db.from('profiles').update(updates).eq('id', state.user.id).select('id,full_name,phone,user_type,neighborhood,avatar_url').single();
-      if (error) throw error; state.profile = data; $('header-user').textContent = data.full_name; showMessage('profile-message', 'Seus dados foram atualizados!', 'success');
-    } catch (err) { showMessage('profile-message', err.message || 'Não foi possível salvar.', 'error'); }
-    finally { button.disabled = false; button.textContent = 'Salvar alterações'; }
+  async function loadProfile(user) {
+    const { data, error } = await db
+      .from("profiles")
+      .select("id, full_name, phone, user_type, neighborhood")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    const metadata = user.user_metadata || {};
+
+    const profileData = {
+      id: user.id,
+      full_name: data?.full_name || metadata.full_name || "",
+      phone: data?.phone || metadata.phone || "",
+      user_type: data?.user_type || metadata.user_type || "client",
+      neighborhood: data?.neighborhood || metadata.neighborhood || ""
+    };
+
+    const { data: saved, error: saveError } = await db
+      .from("profiles")
+      .upsert(profileData, { onConflict: "id" })
+      .select()
+      .single();
+
+    if (saveError) throw saveError;
+
+    return saved;
+  }
+
+  async function loadSession() {
+    const { data, error } = await db.auth.getSession();
+    if (error) {
+      console.error(error);
+      return;
+    }
+
+    if (data.session) {
+      currentUser = data.session.user;
+      try {
+        currentProfile = await loadProfile(currentUser);
+        showMemberArea(currentProfile);
+      } catch (err) {
+        console.error("Erro ao carregar perfil:", err);
+        message("work-login-message", err.message, true);
+      }
+    } else {
+      showPublicArea();
+    }
+  }
+
+  document.addEventListener("click", async (event) => {
+    const openButton = event.target.closest("[data-open-auth]");
+    if (openButton) {
+      openModal(openButton.dataset.openAuth);
+      const type = openButton.dataset.userType;
+      if (type && $("work-register-type")) $("work-register-type").value = type;
+    }
+
+    if (event.target.closest("[data-close-work-modal]")) closeModal();
+
+    const authTab = event.target.closest("[data-auth-mode]");
+    if (authTab) setAuthMode(authTab.dataset.authMode);
+
+    const viewButton = event.target.closest("[data-work-view]");
+    if (viewButton && currentUser) showView(viewButton.dataset.workView);
   });
+
+  $("work-login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    message("work-login-message", "Entrando...");
+
+    const email = $("work-login-email").value.trim();
+    const password = $("work-login-password").value;
+
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      message("work-login-message", error.message, true);
+      return;
+    }
+
+    currentUser = data.user;
+
+    try {
+      currentProfile = await loadProfile(currentUser);
+      showMemberArea(currentProfile);
+    } catch (err) {
+      message("work-login-message", "Login feito, mas não foi possível carregar seu perfil: " + err.message, true);
+    }
+  });
+
+  $("work-register-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const name = $("work-register-name").value.trim();
+    const email = $("work-register-email").value.trim();
+    const phone = $("work-register-phone").value.trim();
+    const type = $("work-register-type").value;
+    const neighborhood = $("work-register-neighborhood").value.trim();
+    const password = $("work-register-password").value;
+    const confirm = $("work-register-confirm").value;
+
+    if (password !== confirm) {
+      message("work-register-message", "As senhas não coincidem.", true);
+      return;
+    }
+
+    message("work-register-message", "Criando sua conta...");
+
+    const { data, error } = await db.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: name,
+          phone,
+          user_type: type,
+          neighborhood
+        }
+      }
+    });
+
+    if (error) {
+      message("work-register-message", error.message, true);
+      return;
+    }
+
+    if (data.session && data.user) {
+      currentUser = data.user;
+
+      try {
+        currentProfile = await loadProfile(currentUser);
+        showMemberArea(currentProfile);
+      } catch (err) {
+        message("work-register-message", "Conta criada, mas houve erro ao salvar o perfil: " + err.message, true);
+      }
+    } else {
+      message("work-register-message", "Conta criada! Confirme seu e-mail e depois entre no Work.");
+    }
+  });
+
+  $("work-forgot-password").addEventListener("click", () => {
+    $("work-recovery-email").value = $("work-login-email").value;
+    setAuthMode("recovery");
+  });
+
+  $("work-recovery-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const email = $("work-recovery-email").value.trim();
+
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+
+    if (error) {
+      message("work-recovery-message", error.message, true);
+    } else {
+      message("work-recovery-message", "Se o e-mail estiver cadastrado, você receberá as instruções de recuperação.");
+    }
+  });
+
+  function fillProfileForm() {
+    if (!currentProfile) return;
+
+    $("work-profile-name").value = currentProfile.full_name || "";
+    $("work-profile-phone").value = currentProfile.phone || "";
+    $("work-profile-neighborhood").value = currentProfile.neighborhood || "";
+  }
+
+  $("work-profile-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    message("work-profile-message", "Salvando...");
+
+    const updates = {
+      id: currentUser.id,
+      full_name: $("work-profile-name").value.trim(),
+      phone: $("work-profile-phone").value.trim(),
+      neighborhood: $("work-profile-neighborhood").value.trim(),
+      user_type: currentProfile.user_type
+    };
+
+    const { data, error } = await db
+      .from("profiles")
+      .upsert(updates, { onConflict: "id" })
+      .select()
+      .single();
+
+    if (error) {
+      message("work-profile-message", error.message, true);
+      return;
+    }
+
+    currentProfile = data;
+    $("work-user-name").textContent = data.full_name;
+    $("work-dashboard-title").textContent =
+      `Olá, ${(data.full_name || "usuário").split(" ")[0]}!`;
+
+    message("work-profile-message", "Dados atualizados com sucesso!");
+  });
+
+  async function loadCategories() {
+    const { data, error } = await db
+      .from("services")
+      .select("id, name")
+      .order("name");
+
+    if (error) {
+      console.error("Erro nas categorias:", error);
+      return;
+    }
+
+    categories = data || [];
+
+    $("work-service-category").innerHTML = categories.map(item =>
+      `<option value="${item.id}">${escapeHTML(item.name)}</option>`
+    ).join("");
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+  }
+
+  function categoryName(id) {
+    return categories.find(item => String(item.id) === String(id))?.name || "Serviço";
+  }
 
   async function loadFeed() {
-    const container = $('member-feed'); container.innerHTML = '<div class="loading">Carregando serviços...</div>';
-    try {
-      let query = db.from('professional_services').select('id,professional_id,title,description,price,price_type,active,created_at').eq('active', true).order('created_at', { ascending: false });
-      const { data, error } = await query; if (error) throw error;
-      let services = data || [];
-      if (state.role === 'professional') services = services.filter(s => s.professional_id !== state.user.id);
-      const ids = [...new Set(services.map(s => s.professional_id).filter(Boolean))];
-      let profiles = [];
-      if (ids.length) { const result = await db.from('professional_public_profiles').select('id,full_name,neighborhood,avatar_url').in('id', ids); if (result.error) throw result.error; profiles = result.data || []; }
-      state.publicProfiles = Object.fromEntries(profiles.map(p => [p.id, p])); state.services = services;
-      renderFeed(services);
-    } catch (err) { container.innerHTML = `<div class="empty-state">Não foi possível carregar o feed: ${escapeHtml(err.message)}<br>Confira as políticas e a view no Supabase.</div>`; }
-  }
-  function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  function priceText(s) { if (s.price_type === 'quote' || s.price == null || s.price === '') return 'Preço a combinar'; const value = Number(s.price).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); return s.price_type === 'hourly' ? `${value} / hora` : value; }
-  function renderFeed(list) {
-    const container = $('member-feed'); if (!list.length) { container.innerHTML = '<div class="empty-state">Ainda não há serviços publicados. Volte mais tarde para conferir as novidades.</div>'; return; }
-    container.innerHTML = list.map(s => { const p = state.publicProfiles[s.professional_id] || {}; return `<article class="service-card"><p class="eyebrow">SERVIÇO WORK</p><h3>${escapeHtml(s.title)}</h3><p>${escapeHtml(s.description || 'Entre em contato para saber mais sobre este serviço.')}</p><div class="service-price">${escapeHtml(priceText(s))}</div><div class="professional-name">${escapeHtml(p.full_name || 'Profissional Work')}</div><div class="service-meta">${escapeHtml(p.neighborhood || 'Petrolina - PE')}</div></article>`; }).join('');
-  }
-  function filterFeed() { const term = $('feed-search').value.trim().toLocaleLowerCase('pt-BR'); const filtered = state.services.filter(s => { const p = state.publicProfiles[s.professional_id] || {}; return [s.title,s.description,p.full_name,p.neighborhood].join(' ').toLocaleLowerCase('pt-BR').includes(term); }); renderFeed(filtered); }
-  $('feed-search-btn').addEventListener('click', filterFeed); $('feed-search').addEventListener('keydown', e => { if (e.key === 'Enter') filterFeed(); });
+    const container = $("work-feed");
+    container.innerHTML = "<p>Carregando serviços...</p>";
 
-  function resetServiceForm() { $('service-form').reset(); $('service-id').value = ''; $('service-active').checked = true; $('service-form-title').textContent = 'Publicar um serviço'; $('cancel-service-edit').hidden = true; showMessage('service-message',''); }
-  $('cancel-service-edit').addEventListener('click', resetServiceForm);
+    let query = db
+      .from("professional_services")
+      .select("id, professional_id, service_id, title, description, price, price_type, active, created_at")
+      .eq("active", true)
+      .order("created_at", { ascending: false });
+
+    const search = $("work-search").value.trim();
+
+    if (search) {
+      query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      container.innerHTML = `<p class="work-error">Não foi possível carregar os serviços: ${escapeHTML(error.message)}</p>`;
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      container.innerHTML = "<p>Nenhum serviço publicado ainda. Volte em breve!</p>";
+      return;
+    }
+
+    container.innerHTML = data.map(service => `
+      <article class="work-service-card">
+        <span class="work-card-category">${escapeHTML(categoryName(service.service_id))}</span>
+        <h3>${escapeHTML(service.title)}</h3>
+        <p>${escapeHTML(service.description || "Entre em contato para saber mais sobre este serviço.")}</p>
+        <strong>${money(service.price)}${service.price_type === "hourly" ? " / hora" : ""}</strong>
+        <p class="work-professional-label">Profissional cadastrado no Work</p>
+        <button class="work-btn work-btn-outline" type="button"
+          data-professional="${service.professional_id}">
+          Ver perfil
+        </button>
+      </article>
+    `).join("");
+  }
+
+  $("work-search-button").addEventListener("click", loadFeed);
+  $("work-search").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") loadFeed();
+  });
+
   async function loadMyServices() {
-    const box = $('professional-services-list'); box.innerHTML = '<div class="loading">Carregando seus serviços...</div>';
-    const { data, error } = await db.from('professional_services').select('id,professional_id,title,description,price,price_type,active,created_at').eq('professional_id', state.user.id).order('created_at', { ascending: false });
-    if (error) { box.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; return; }
-    if (!data?.length) { box.innerHTML = '<div class="empty-state">Você ainda não publicou serviços. Use o formulário acima para criar sua primeira publicação.</div>'; return; }
-    box.innerHTML = data.map(s => `<article class="manage-item"><div><strong>${escapeHtml(s.title)}</strong><p class="service-meta">${escapeHtml(priceText(s))} · ${s.active ? 'Visível no feed' : 'Pausado'}</p><p class="muted">${escapeHtml(s.description || '')}</p></div><div class="manage-buttons"><button class="btn btn-outline" data-edit-service="${s.id}">Editar</button><button class="btn btn-ghost" data-toggle-service="${s.id}" data-active="${s.active}">${s.active ? 'Pausar' : 'Ativar'}</button><button class="btn btn-ghost" data-delete-service="${s.id}">Excluir</button></div></article>`).join('');
-    box.querySelectorAll('[data-edit-service]').forEach(b => b.addEventListener('click', () => { const s = data.find(x => x.id === b.dataset.editService); $('service-id').value = s.id; $('service-title').value = s.title || ''; $('service-description').value = s.description || ''; $('service-price').value = s.price ?? ''; $('service-price-type').value = s.price_type || 'fixed'; $('service-active').checked = !!s.active; $('service-form-title').textContent = 'Editar serviço'; $('cancel-service-edit').hidden = false; $('service-form-title').scrollIntoView({behavior:'smooth'}); }));
-    box.querySelectorAll('[data-toggle-service]').forEach(b => b.addEventListener('click', async () => { const { error } = await db.from('professional_services').update({active: b.dataset.active !== 'true'}).eq('id', b.dataset.toggleService).eq('professional_id', state.user.id); if (error) alert(error.message); else loadMyServices(); }));
-    box.querySelectorAll('[data-delete-service]').forEach(b => b.addEventListener('click', async () => { if (!confirm('Excluir este serviço?')) return; const { error } = await db.from('professional_services').delete().eq('id', b.dataset.deleteService).eq('professional_id', state.user.id); if (error) alert(error.message); else loadMyServices(); }));
+    const container = $("work-my-services");
+    container.innerHTML = "<p>Carregando seus serviços...</p>";
+
+    const { data, error } = await db
+      .from("professional_services")
+      .select("*")
+      .eq("professional_id", currentUser.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      container.innerHTML = `<p class="work-error">${escapeHTML(error.message)}</p>`;
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      container.innerHTML = "<p>Você ainda não publicou serviços.</p>";
+      return;
+    }
+
+    container.innerHTML = data.map(service => `
+      <article class="work-service-card">
+        <span class="work-card-category">${escapeHTML(categoryName(service.service_id))}</span>
+        <h3>${escapeHTML(service.title)}</h3>
+        <p>${escapeHTML(service.description || "")}</p>
+        <strong>${money(service.price)}</strong>
+        <p>${service.active ? "Visível no feed" : "Oculto do feed"}</p>
+        <div class="work-form-actions">
+          <button class="work-btn work-btn-outline" data-edit-service="${service.id}">Editar</button>
+          <button class="work-btn work-btn-danger" data-delete-service="${service.id}">Excluir</button>
+        </div>
+      </article>
+    `).join("");
+
+    container.querySelectorAll("[data-edit-service]").forEach(button => {
+      button.addEventListener("click", () => editService(data.find(item =>
+        String(item.id) === button.dataset.editService
+      )));
+    });
+
+    container.querySelectorAll("[data-delete-service]").forEach(button => {
+      button.addEventListener("click", () => deleteService(button.dataset.deleteService));
+    });
   }
-  $('service-form').addEventListener('submit', async e => {
-    e.preventDefault(); const button = e.submitter; button.disabled = true;
-    try {
-      const title = $('service-title').value.trim(); const priceValue = $('service-price').value;
-      const payload = { professional_id: state.user.id, title, description: $('service-description').value.trim(), price: priceValue === '' ? null : Number(priceValue), price_type: $('service-price-type').value, active: $('service-active').checked };
-      const id = $('service-id').value; const result = id ? await db.from('professional_services').update(payload).eq('id', id).eq('professional_id', state.user.id) : await db.from('professional_services').insert(payload);
-      if (result.error) throw result.error; showMessage('service-message', id ? 'Serviço atualizado!' : 'Serviço publicado!', 'success'); resetServiceForm(); await loadMyServices();
-    } catch (err) { showMessage('service-message', err.message || 'Não foi possível salvar o serviço.', 'error'); }
-    finally { button.disabled = false; }
+
+  function editService(service) {
+    $("work-service-id").value = service.id;
+    $("work-service-category").value = service.service_id;
+    $("work-service-title").value = service.title;
+    $("work-service-description").value = service.description || "";
+    $("work-service-price").value = service.price ?? "";
+    $("work-service-price-type").value = service.price_type || "fixed";
+    $("work-service-active").checked = service.active;
+    $("work-service-form-heading").textContent = "Editar serviço";
+    $("work-cancel-edit").hidden = false;
+    $("work-service-form-heading").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function resetServiceForm() {
+    $("work-service-form").reset();
+    $("work-service-id").value = "";
+    $("work-service-active").checked = true;
+    $("work-service-form-heading").textContent = "Publicar serviço";
+    $("work-cancel-edit").hidden = true;
+  }
+
+  $("work-cancel-edit").addEventListener("click", resetServiceForm);
+
+  $("work-service-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    message("work-service-message", "Salvando serviço...");
+
+    if (!categories.length) {
+      message("work-service-message", "Não há categorias cadastradas.", true);
+      return;
+    }
+
+    const id = $("work-service-id").value;
+    const priceValue = $("work-service-price").value;
+
+    const service = {
+      professional_id: currentUser.id,
+      service_id: Number($("work-service-category").value),
+      title: $("work-service-title").value.trim(),
+      description: $("work-service-description").value.trim(),
+      price: priceValue === "" ? null : Number(priceValue),
+      price_type: $("work-service-price-type").value,
+      active: $("work-service-active").checked
+    };
+
+    let result;
+
+    if (id) {
+      result = await db
+        .from("professional_services")
+        .update(service)
+        .eq("id", id)
+        .eq("professional_id", currentUser.id);
+    } else {
+      result = await db
+        .from("professional_services")
+        .insert(service);
+    }
+
+    if (result.error) {
+      message("work-service-message", result.error.message, true);
+      return;
+    }
+
+    message("work-service-message", "Serviço salvo com sucesso!");
+    resetServiceForm();
+    await loadMyServices();
   });
 
-  $('login-form').addEventListener('submit', async e => {
-    e.preventDefault(); if (!db) return showMessage('login-message','Conexão com Supabase não encontrada.','error');
-    const button = e.submitter; button.disabled = true; button.textContent = 'Entrando...';
-    try { const { data, error } = await db.auth.signInWithPassword({ email: $('login-email').value.trim(), password: $('login-password').value }); if (error) throw error; state.user = data.user; const profile = await ensureProfile(data.user); closeModal(); showMemberArea(profile); }
-    catch (err) { showMessage('login-message', err.message || 'Não foi possível entrar.','error'); }
-    finally { button.disabled = false; button.textContent = 'Entrar'; }
+  async function deleteService(id) {
+    if (!confirm("Tem certeza que deseja excluir este serviço?")) return;
+
+    const { error } = await db
+      .from("professional_services")
+      .delete()
+      .eq("id", id)
+      .eq("professional_id", currentUser.id);
+
+    if (error) {
+      alert("Não foi possível excluir: " + error.message);
+      return;
+    }
+
+    await loadMyServices();
+  }
+
+  $("work-logout").addEventListener("click", async () => {
+    const { error } = await db.auth.signOut();
+
+    if (error) {
+      alert("Erro ao sair: " + error.message);
+      return;
+    }
+
+    currentUser = null;
+    currentProfile = null;
+    showPublicArea();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
-  $('register-form').addEventListener('submit', async e => {
-    e.preventDefault(); if (!db) return showMessage('register-message','Conexão com Supabase não encontrada.','error');
-    const button = e.submitter; button.disabled = true; button.textContent = 'Criando conta...';
-    try {
-      const password = $('register-password').value; if (password !== $('register-confirm-password').value) throw new Error('As senhas não são iguais.');
-      const profileData = { full_name: $('register-name').value.trim(), phone: $('register-phone').value.trim(), user_type: $('register-type').value, neighborhood: $('register-neighborhood').value.trim() };
-      const { data, error } = await db.auth.signUp({ email: $('register-email').value.trim(), password, options: { data: profileData } }); if (error) throw error;
-      if (data.session && data.user) { state.user = data.user; const profile = await ensureProfile(data.user, profileData); closeModal(); showMemberArea(profile); }
-      else showMessage('register-message','Cadastro iniciado! Confirme seu e-mail e depois entre no Work.','success');
-    } catch (err) { showMessage('register-message', err.message || 'Erro ao criar conta.','error'); }
-    finally { button.disabled = false; button.textContent = 'Criar minha conta'; }
+
+  db.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      currentUser = null;
+      currentProfile = null;
+      showPublicArea();
+    }
   });
-  $('recovery-form').addEventListener('submit', async e => { e.preventDefault(); try { const { error } = await db.auth.resetPasswordForEmail($('recovery-email').value.trim(), {redirectTo: location.origin + location.pathname}); if (error) throw error; showMessage('recovery-message','Se o e-mail estiver cadastrado, enviaremos as instruções.','success'); } catch(err) { showMessage('recovery-message',err.message,'error'); } });
-  $('logout-btn').addEventListener('click', async () => { const { error } = await db.auth.signOut(); if (error) return alert(error.message); state.user = null; state.profile = null; $('app-area').hidden = true; $('public-nav').hidden = false; $('public-actions').hidden = false; $('user-actions').hidden = true; window.scrollTo({top:0,behavior:'smooth'}); });
 
   async function start() {
-    if (!db) { console.error('Cliente Supabase não encontrado. Confira config.js e a ordem dos scripts.'); return; }
-    const { data, error } = await db.auth.getSession(); if (error) { console.error(error); return; }
-    if (data.session) { try { state.user = data.session.user; const profile = await ensureProfile(state.user); showMemberArea(profile); } catch (err) { console.error('Erro ao carregar perfil:', err); alert('Sua sessão foi encontrada, mas não foi possível carregar seu perfil: ' + err.message); } }
-    db.auth.onAuthStateChange(async (event, session) => { if (event === 'SIGNED_OUT') { state.user = null; state.profile = null; $('app-area').hidden = true; $('public-nav').hidden = false; $('public-actions').hidden = false; $('user-actions').hidden = true; } });
-    console.log('Work iniciado e pronto para uso.');
+    await loadCategories();
+    await loadSession();
   }
+
   start();
 });
