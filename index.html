@@ -5,35 +5,50 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Encontre profissionais de confiança para serviços em Petrolina.">
+    <meta name="theme-color" content="#ffffff">
+
     <title>Work | Serviços perto de você</title>
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
+    <!-- CABEÇALHO -->
     <header class="header">
         <div class="container header-content">
-            <a href="#" class="logo">work<span>.</span></a>
 
-            <nav class="navigation">
+            <a href="#inicio" class="logo">work<span>.</span></a>
+
+            <nav class="navigation" aria-label="Navegação principal">
                 <a href="#inicio">Início</a>
                 <a href="#servicos">Serviços</a>
+                <a href="#como-funciona">Como funciona</a>
                 <a href="#sobre">Sobre nós</a>
             </nav>
 
             <div class="header-actions">
-                <a href="#" class="login-link">Entrar</a>
-                <a href="#" class="btn btn-dark">Cadastrar</a>
+                <button type="button" class="login-link" data-open-auth="login">
+                    Entrar
+                </button>
+
+                <button type="button" class="btn btn-dark" data-open-auth="register">
+                    Cadastrar
+                </button>
             </div>
+
         </div>
     </header>
 
+
     <main>
 
+        <!-- APRESENTAÇÃO -->
         <section class="hero" id="inicio">
             <div class="container hero-content">
 
                 <div class="hero-text">
+
                     <span class="tag">SERVIÇOS LOCAIS EM PETROLINA</span>
 
                     <h1>
@@ -48,19 +63,28 @@
                     </p>
 
                     <div class="hero-buttons">
-                        <a href="#servicos" class="btn btn-orange">
-                            Encontrar um profissional
-                        </a>
 
-                        <a href="#" class="btn btn-outline">
+                        <button type="button"
+                            class="btn btn-orange"
+                            data-open-auth="register"
+                            data-user-type="client">
+                            Encontrar um profissional
+                        </button>
+
+                        <button type="button"
+                            class="btn btn-outline"
+                            data-open-auth="register"
+                            data-user-type="professional">
                             Quero oferecer meus serviços
-                        </a>
+                        </button>
+
                     </div>
 
                     <div class="hero-info">
                         <span>📍 Petrolina - PE</span>
                         <span>✓ Conexões locais</span>
                     </div>
+
                 </div>
 
                 <div class="hero-image">
@@ -73,51 +97,149 @@
             </div>
         </section>
 
+
+        <!-- BUSCA DE SERVIÇOS -->
         <section class="services-section" id="servicos">
             <div class="container">
 
                 <div class="section-heading">
                     <span class="tag">ENCONTRE SEU SERVIÇO</span>
+
                     <h2>O que você precisa hoje?</h2>
-                    <p>Escolha uma categoria e encontre o profissional ideal.</p>
+
+                    <p>
+                        Escolha uma categoria e encontre o profissional ideal.
+                    </p>
+                </div>
+
+                <div class="service-search">
+                    <label for="service-search-input">
+                        Pesquise um serviço
+                    </label>
+
+                    <div class="search-controls">
+                        <input
+                            type="search"
+                            id="service-search-input"
+                            placeholder="Ex.: eletricista, diarista, encanador..."
+                        >
+
+                        <button type="button"
+                            class="btn btn-orange"
+                            id="search-service-btn">
+                            Buscar
+                        </button>
+                    </div>
+                </div>
+
+
+                <div class="services-grid" id="services-grid">
+
+                    <article class="service-card" data-category="faxina">
+                        <div class="service-icon">✨</div>
+                        <h3>Faxina residencial</h3>
+                        <p>Limpeza e organização da sua casa.</p>
+
+                        <button type="button"
+                            class="service-link"
+                            data-service="Faxina residencial">
+                            Encontrar profissional →
+                        </button>
+                    </article>
+
+
+                    <article class="service-card" data-category="ar-condicionado">
+                        <div class="service-icon">❄️</div>
+                        <h3>Ar-condicionado</h3>
+                        <p>Instalação e manutenção.</p>
+
+                        <button type="button"
+                            class="service-link"
+                            data-service="Ar-condicionado">
+                            Encontrar profissional →
+                        </button>
+                    </article>
+
+
+                    <article class="service-card" data-category="eletrica">
+                        <div class="service-icon">⚡</div>
+                        <h3>Serviços elétricos</h3>
+                        <p>Instalações e reparos elétricos.</p>
+
+                        <button type="button"
+                            class="service-link"
+                            data-service="Serviços elétricos">
+                            Encontrar profissional →
+                        </button>
+                    </article>
+
+
+                    <article class="service-card" data-category="hidraulica">
+                        <div class="service-icon">💧</div>
+                        <h3>Serviços hidráulicos</h3>
+                        <p>Consertos e instalações hidráulicas.</p>
+
+                        <button type="button"
+                            class="service-link"
+                            data-service="Serviços hidráulicos">
+                            Encontrar profissional →
+                        </button>
+                    </article>
+
+                </div>
+
+                <p id="search-feedback" role="status" aria-live="polite"></p>
+
+            </div>
+        </section>
+
+
+        <!-- COMO FUNCIONA -->
+        <section class="how-section" id="como-funciona">
+            <div class="container">
+
+                <div class="section-heading">
+                    <span class="tag">SIMPLES E PRÁTICO</span>
+                    <h2>Como funciona o Work?</h2>
+                    <p>Uma plataforma para aproximar quem precisa de quem faz.</p>
                 </div>
 
                 <div class="services-grid">
 
                     <article class="service-card">
-                        <div class="service-icon">✨</div>
-                        <h3>Faxina residencial</h3>
-                        <p>Limpeza e organização da sua casa.</p>
-                        <a href="#">Encontrar profissional →</a>
+                        <div class="service-icon">🔎</div>
+                        <h3>1. Encontre</h3>
+                        <p>Procure o serviço que você precisa na sua região.</p>
                     </article>
 
                     <article class="service-card">
-                        <div class="service-icon">❄️</div>
-                        <h3>Ar-condicionado</h3>
-                        <p>Instalação e manutenção.</p>
-                        <a href="#">Encontrar profissional →</a>
+                        <div class="service-icon">📝</div>
+                        <h3>2. Solicite</h3>
+                        <p>Descreva seu serviço e receba propostas.</p>
                     </article>
 
                     <article class="service-card">
-                        <div class="service-icon">⚡</div>
-                        <h3>Serviços elétricos</h3>
-                        <p>Instalações e reparos elétricos.</p>
-                        <a href="#">Encontrar profissional →</a>
+                        <div class="service-icon">🤝</div>
+                        <h3>3. Escolha</h3>
+                        <p>Compare as propostas e escolha o profissional.</p>
                     </article>
 
                     <article class="service-card">
-                        <div class="service-icon">💧</div>
-                        <h3>Serviços hidráulicos</h3>
-                        <p>Consertos e instalações hidráulicas.</p>
-                        <a href="#">Encontrar profissional →</a>
+                        <div class="service-icon">⭐</div>
+                        <h3>4. Conecte-se</h3>
+                        <p>Converse com o profissional e combine o serviço.</p>
                     </article>
 
                 </div>
+
             </div>
         </section>
 
+
+        <!-- SOBRE -->
         <section class="about-section" id="sobre">
             <div class="container about-content">
+
                 <div>
                     <span class="tag">SOBRE O WORK</span>
                     <h2>Oportunidades locais. Conexões reais.</h2>
@@ -128,19 +250,309 @@
                     fortalecendo a prestação de serviços locais e
                     facilitando o dia a dia em Petrolina.
                 </p>
+
+            </div>
+        </section>
+
+
+        <!-- CHAMADA PARA CADASTRO -->
+        <section class="cta-section">
+            <div class="container">
+
+                <h2>Faça parte do Work!</h2>
+
+                <p>
+                    Encontre oportunidades ou divulgue seus serviços
+                    para pessoas da sua região.
+                </p>
+
+                <div class="hero-buttons">
+
+                    <button type="button"
+                        class="btn btn-orange"
+                        data-open-auth="register"
+                        data-user-type="client">
+                        Quero contratar
+                    </button>
+
+                    <button type="button"
+                        class="btn btn-outline"
+                        data-open-auth="register"
+                        data-user-type="professional">
+                        Quero trabalhar
+                    </button>
+
+                </div>
+
             </div>
         </section>
 
     </main>
 
+
+    <!-- MODAL DE AUTENTICAÇÃO -->
+    <div class="auth-modal" id="auth-modal" hidden>
+
+        <div class="auth-overlay" data-close-auth></div>
+
+        <section class="auth-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-title">
+
+            <button type="button"
+                class="auth-close"
+                data-close-auth
+                aria-label="Fechar">
+                ×
+            </button>
+
+            <a href="#inicio" class="logo">work<span>.</span></a>
+
+            <div class="auth-heading">
+                <h2 id="auth-title">Bem-vindo ao Work!</h2>
+                <p id="auth-description">
+                    Entre na sua conta ou crie seu cadastro.
+                </p>
+            </div>
+
+
+            <!-- ALTERNAR LOGIN E CADASTRO -->
+            <div class="auth-tabs">
+
+                <button type="button"
+                    class="auth-tab active"
+                    id="login-tab"
+                    data-auth-tab="login">
+                    Entrar
+                </button>
+
+                <button type="button"
+                    class="auth-tab"
+                    id="register-tab"
+                    data-auth-tab="register">
+                    Cadastrar
+                </button>
+
+            </div>
+
+
+            <!-- FORMULÁRIO DE LOGIN -->
+            <form id="login-form">
+
+                <div class="form-group">
+                    <label for="login-email">E-mail</label>
+
+                    <input
+                        type="email"
+                        id="login-email"
+                        name="email"
+                        placeholder="seuemail@exemplo.com"
+                        autocomplete="email"
+                        required>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="login-password">Senha</label>
+
+                    <input
+                        type="password"
+                        id="login-password"
+                        name="password"
+                        placeholder="Digite sua senha"
+                        autocomplete="current-password"
+                        required>
+                </div>
+
+
+                <button type="button"
+                    class="forgot-password"
+                    id="forgot-password-btn">
+                    Esqueci minha senha
+                </button>
+
+
+                <button type="submit" class="btn btn-orange auth-submit">
+                    Entrar na minha conta
+                </button>
+
+                <p class="form-message"
+                    id="login-message"
+                    role="status"
+                    aria-live="polite"></p>
+
+            </form>
+
+
+            <!-- FORMULÁRIO DE CADASTRO -->
+            <form id="register-form" hidden>
+
+                <div class="form-group">
+                    <label for="register-name">Nome completo</label>
+
+                    <input
+                        type="text"
+                        id="register-name"
+                        name="full_name"
+                        placeholder="Digite seu nome completo"
+                        autocomplete="name"
+                        required>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="register-email">E-mail</label>
+
+                    <input
+                        type="email"
+                        id="register-email"
+                        name="email"
+                        placeholder="seuemail@exemplo.com"
+                        autocomplete="email"
+                        required>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="register-phone">Telefone</label>
+
+                    <input
+                        type="tel"
+                        id="register-phone"
+                        name="phone"
+                        placeholder="(87) 99999-9999"
+                        autocomplete="tel"
+                        required>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="register-type">Como deseja utilizar o Work?</label>
+
+                    <select id="register-type" name="user_type" required>
+                        <option value="">Selecione uma opção</option>
+                        <option value="client">Quero contratar serviços</option>
+                        <option value="professional">Quero oferecer serviços</option>
+                    </select>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="register-neighborhood">Bairro</label>
+
+                    <input
+                        type="text"
+                        id="register-neighborhood"
+                        name="neighborhood"
+                        placeholder="Seu bairro em Petrolina"
+                        autocomplete="address-level3"
+                        required>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="register-password">Senha</label>
+
+                    <input
+                        type="password"
+                        id="register-password"
+                        name="password"
+                        placeholder="Crie uma senha"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required>
+                </div>
+
+
+                <div class="form-group">
+                    <label for="register-confirm-password">
+                        Confirmar senha
+                    </label>
+
+                    <input
+                        type="password"
+                        id="register-confirm-password"
+                        name="confirm_password"
+                        placeholder="Digite sua senha novamente"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required>
+                </div>
+
+
+                <button type="submit" class="btn btn-orange auth-submit">
+                    Criar minha conta
+                </button>
+
+                <p class="form-message"
+                    id="register-message"
+                    role="status"
+                    aria-live="polite"></p>
+
+            </form>
+
+
+            <!-- RECUPERAÇÃO DE SENHA -->
+            <form id="recovery-form" hidden>
+
+                <div class="form-group">
+                    <label for="recovery-email">Seu e-mail cadastrado</label>
+
+                    <input
+                        type="email"
+                        id="recovery-email"
+                        name="email"
+                        placeholder="seuemail@exemplo.com"
+                        autocomplete="email"
+                        required>
+                </div>
+
+                <button type="submit" class="btn btn-orange auth-submit">
+                    Enviar recuperação
+                </button>
+
+                <button type="button"
+                    class="forgot-password"
+                    data-auth-tab="login">
+                    Voltar para o login
+                </button>
+
+                <p class="form-message"
+                    id="recovery-message"
+                    role="status"
+                    aria-live="polite"></p>
+
+            </form>
+
+        </section>
+
+    </div>
+
+
+    <!-- RODAPÉ -->
     <footer class="footer">
+
         <div class="container footer-content">
-            <a href="#" class="logo">work<span>.</span></a>
+
+            <a href="#inicio" class="logo">work<span>.</span></a>
+
             <p>Conectando pessoas e serviços em Petrolina - PE.</p>
+
             <span>© 2026 Work. Todos os direitos reservados.</span>
+
         </div>
+
     </footer>
 
+
+    <!-- BIBLIOTECA SUPABASE -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- CONFIGURAÇÃO DO PROJETO -->
+    <script src="config.js"></script>
+
+    <!-- FUNCIONALIDADES DO WORK -->
     <script src="script.js"></script>
 
 </body>
